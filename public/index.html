@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meus links</title>
+  <meta name="theme-color" content="#0a0b08">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="page">
+    <div class="avatar" id="avatar"></div>
+    <h1 id="name"></h1>
+    <p class="bio" id="bio"></p>
+    <div class="links" id="links"></div>
+    <div class="consent" id="consent" hidden>
+      Esta página coleta dados de navegação (tipo de aparelho, localização aproximada e origem do acesso) para fins estatísticos.
+      <br><button id="accept" type="button">Entendi</button>
+    </div>
+  </main>
+
+  <script src="/config.js"></script>
+  <script>
+    (function () {
+      var cfg = window.LINKBIO;
+      var CONSENT_KEY = "linkbio_consent";
+
+      document.title = cfg.name;
+      document.getElementById("avatar").textContent = cfg.initials;
+      document.getElementById("name").textContent = cfg.name;
+      document.getElementById("bio").textContent = cfg.bio;
+
+      function hasConsent() {
+        try { return localStorage.getItem(CONSENT_KEY) === "1"; } catch (e) { return false; }
+      }
+
+      function track(tipo, link) {
+        if (!hasConsent()) return;
+        var payload = JSON.stringify({
+          tipo: tipo,
+          link: link || null,
+          referrer: document.referrer || null,
+          idioma: navigator.language,
+          fuso: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone,
+          tela: screen.width + "x" + screen.height
+        });
+        try {
+          fetch("/api/track", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload,
+            keepalive: true
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      var box = document.getElementById("links");
+      cfg.links.forEach(function (l) {
+        var a = document.createElement("a");
+        a.className = "linkBtn";
+        a.href = l.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = l.label;
+        a.addEventListener("click", function () { track("clique", l.label); });
+        box.appendChild(a);
+      });
+
+      var consent = document.getElementById("consent");
+      if (hasConsent()) {
+        track("visita");
+      } else {
+        consent.hidden = false;
+        document.getElementById("accept").addEventListener("click", function () {
+          try { localStorage.setItem(CONSENT_KEY, "1"); } catch (e) {}
+          consent.hidden = true;
+          track("visita");
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

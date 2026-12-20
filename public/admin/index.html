@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painel</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    (function () {
+      var app = document.getElementById("app");
+
+      function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined && text !== null) n.textContent = text;
+        return n;
+      }
+
+      // ---------- Login ----------
+      function showLogin(msg) {
+        app.textContent = "";
+        var box = el("div", "loginBox");
+        box.appendChild(el("h2", null, "Entrar no painel"));
+        var form = el("form");
+        var err = el("div", "error", msg || "");
+        if (!msg) err.hidden = true;
+        var input = el("input");
+        input.type = "password";
+        input.placeholder = "Senha do painel";
+        input.autocomplete = "current-password";
+        input.setAttribute("aria-label", "Senha do painel");
+        var btn = el("button", null, "Entrar");
+        btn.type = "submit";
+        form.append(err, input, btn);
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          fetch("/api/admin/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: input.value })
+          })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (d.ok) load();
+              else { err.textContent = d.error || "Senha incorreta."; err.hidden = false; }
+            })
+            .catch(function () { err.textContent = "Não foi possível conectar."; err.hidden = false; });
+        });
+        box.appendChild(form);
+        app.appendChild(box);
+        input.focus();
+      }
+
+      // ---------- Painel ----------
+      function stat(n, label) {
+        var s = el("div", "stat");
+        s.appendChild(el("div", "n", String(n == null ? 0 : n)));
+        s.appendChild(el("div", "l", label));
+        return s;
+      }
+
+      function rank(title, items) {
+        var c = el("div", "card");
+        c.appendChild(el("h3", null, title));
+        if (!items || !items.length) { c.appendChild(el("div", "empty", "Sem dados ainda.")); return c; }
+        var max = Math.max.apply(null, items.map(function (i) { return i.total; })) || 1;
+        items.forEach(function (i) {
+          var r = el("div", "row");
+          r.appendChild(el("span", "name", i.nome == null ? "—" : String(i.nome)));
+          r.appendChild(el("span", "val", String(i.total)));
+          var bar = el("div", "bar");
+          var fill = document.createElement("i");
+          fill.style.width = Math.round((i.total / max) * 100) + "%";
+          bar.appendChild(fill);
+          r.appendChild(bar);
+          c.appendChild(r);
+        });
+        return c;
+      }
+
+      var COLS = [
+        ["created_at", "Quando (UTC)"], ["tipo", "Tipo"], ["link", "Link"],
+        ["dispositivo", "Aparelho"], ["marca", "Marca"], ["so", "Sistema"], ["navegador", "Navegador"],
+        ["cidade", "Cidade"], ["regiao", "Região"], ["pais", "País"], ["provedor", "Provedor"],
+        ["tela", "Tela"], ["idioma", "Idioma"], ["referrer", "Origem"]
+      ];
+
+      function render(d) {
+        app.textContent = "";
+        var page = el("div", "page admin");
+
+        var top = el("div", "topbar");
+        var left = el("div");
+        left.appendChild(el("h2", null, "Painel de estatísticas"));
+        left.appendChild(el("p", "sub", "Visitas e cliques da sua página de links."));
+        var actions = el("div", "actions");
+        var refresh = el("button", "btn", "Atualizar");
+        refresh.type = "button";
+        refresh.addEventListener("click", load);
+        var out = el("button", "btn", "Sair");
+        out.type = "button";
+        out.addEventListener("click", function () {
+          fetch("/api/admin/logout", { method: "POST" }).then(function () { showLogin(); });
+        });
+        actions.append(refresh, out);
+        top.append(left, actions);
+        page.appendChild(top);
+
+        var t = d.totais || {};
+        var stats = el("div", "stats");
+        stats.append(
+          stat(t.visitas, "Visitas"),
+          stat(t.cliques, "Cliques"),
+          stat(t.visitantes, "Visitantes únicos (por IP)"),
+          stat(t.paises, "Países")
+        );
+        page.appendChild(stats);
+
+        var grid = el("div", "grid");
+        grid.append(
+          rank("Links mais clicados", d.porLink),
+          rank("Aparelhos", d.porDispositivo),
+          rank("Marcas", d.porMarca),
+          rank("Países", d.porPais),
+          rank("Cidades", d.porCidade),
+          rank("De onde vieram", d.porOrigem)
+        );
+        page.appendChild(grid);
+
+        page.appendChild(el("h3", "section-title", "Últimos acessos"));
+        if (!d.ultimos || !d.ultimos.length) {
+          page.appendChild(el("div", "empty", "Ainda não há dados coletados."));
+        } else {
+          var wrap = el("div", "tablewrap");
+          var table = el("table");
+          var thead = el("thead");
+          var hr = el("tr");
+          COLS.forEach(function (c) { hr.appendChild(el("th", null, c[1])); });
+          thead.appendChild(hr);
+          table.appendChild(thead);
+          var tbody = el("tbody");
+          d.ultimos.forEach(function (row) {
+            var tr = el("tr");
+            COLS.forEach(function (c) {
+              var v = row[c[0]];
+              tr.appendChild(el("td", null, v == null || v === "" ? "—" : String(v)));
+            });
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody);
+          wrap.appendChild(table);
+          page.appendChild(wrap);
+        }
+
+        var foot = el("div", "foot");
+        var clear = el("button", "btn danger", "Apagar todos os dados");
+        clear.type = "button";
+        clear.addEventListener("click", function () {
+          if (!confirm("Apagar todos os dados coletados? Essa ação não pode ser desfeita.")) return;
+          fetch("/api/admin/clear", { method: "POST" }).then(load);
+        });
+        foot.appendChild(clear);
+        page.appendChild(foot);
+
+        app.appendChild(page);
+      }
+
+      function load() {
+        fetch("/api/admin/data")
+          .then(function (r) {
+            if (r.status === 401) { showLogin(); return null; }
+            return r.json();
+          })
+          .then(function (d) {
+            if (!d) return;
+            if (d.ok) render(d);
+            else {
+              app.textContent = "";
+              var p = el("div", "page admin");
+              p.appendChild(el("div", "error", d.error || "Erro ao carregar os dados."));
+              app.appendChild(p);
+            }
+          })
+          .catch(function () { showLogin("Não foi possível conectar."); });
+      }
+
+      load();
+    })();
+  </script>
+</body>
+</html>
