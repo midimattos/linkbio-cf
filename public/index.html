@@ -13,29 +13,23 @@
     <h1 id="name"></h1>
     <p class="bio" id="bio"></p>
     <div class="links" id="links"></div>
-    <div class="consent" id="consent" hidden>
-      Esta página coleta dados de navegação (tipo de aparelho, localização aproximada e origem do acesso) para fins estatísticos.
-      <br><button id="accept" type="button">Entendi</button>
-    </div>
+    <p class="consent">
+    
+      <a href="*.*" style="color:inherit"></a>
+    </p>
   </main>
 
   <script src="/config.js"></script>
   <script>
     (function () {
       var cfg = window.LINKBIO;
-      var CONSENT_KEY = "linkbio_consent";
 
       document.title = cfg.name;
       document.getElementById("avatar").textContent = cfg.initials;
       document.getElementById("name").textContent = cfg.name;
       document.getElementById("bio").textContent = cfg.bio;
 
-      function hasConsent() {
-        try { return localStorage.getItem(CONSENT_KEY) === "1"; } catch (e) { return false; }
-      }
-
       function track(tipo, link) {
-        if (!hasConsent()) return;
         var payload = JSON.stringify({
           tipo: tipo,
           link: link || null,
@@ -66,17 +60,7 @@
         box.appendChild(a);
       });
 
-      var consent = document.getElementById("consent");
-      if (hasConsent()) {
-        track("visita");
-      } else {
-        consent.hidden = false;
-        document.getElementById("accept").addEventListener("click", function () {
-          try { localStorage.setItem(CONSENT_KEY, "1"); } catch (e) {}
-          consent.hidden = true;
-          track("visita");
-        });
-      }
+      track("visita");
     })();
   </script>
 </body>

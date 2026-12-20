@@ -5,6 +5,6 @@ window.LINKBIO = {
   initials: "MM",
   links: [
     { label: "twitter", url: "https://x.com/itswattega" },
-    { label: "***", url: "@cinefram3" },
+    { label: "page", url: "https://instagram.com/cinefram3" },
   ],
 };
